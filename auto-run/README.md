@@ -6,9 +6,12 @@ copy only when files have changed. It then loads every `.lsp` file in the
 copy. The startup file itself is excluded from recursive loading. The command
 line reports when no updates are found or the destination when updates are
 installed. Before loading, it adds the repository root and its subfolders to
-AutoCAD's `TRUSTEDPATHS` setting, preserving existing trusted locations. It
-does not trust folders outside this repository. After loading the Lisp files,
-it runs `ECSETVARS` to set the configured drawing system variables.
+AutoCAD's `TRUSTEDPATHS` setting, preserving existing entries. This runtime
+update may not prevent AutoCAD's secure-load prompt for the downloaded files;
+configure the installed repository root as a Trusted Location in AutoCAD
+OPTIONS, with subfolders included. It does not trust folders outside this
+repository. After loading the Lisp files, it runs `ECSETVARS` to set the
+configured drawing system variables.
 
 ## Install
 
@@ -16,10 +19,16 @@ it runs `ECSETVARS` to set the configured drawing system variables.
    AutoCAD's **Support File Search Path** (the `ACAD` environment variable).
    If that folder already has an `acaddoc.lsp`, merge this routine into it
    rather than overwriting the existing startup file.
-2. Ensure that folder is an AutoCAD **Trusted Location** if secure load is
-   enabled.
+2. Ensure the Support folder containing `acaddoc.lsp` is an AutoCAD
+   **Trusted Location** if secure load is enabled.
 3. Open a drawing with internet access. AutoCAD must be able to run Windows
    PowerShell; the updater uses it to download the GitHub ZIP archive.
+4. If AutoCAD prompts when loading files from the downloaded repository, add
+   `<user Support folder>\Edge-Construction-Specialties-AutoLISP` as a
+   **Trusted Location** in **OPTIONS** and enable **Include subfolders**.
+   Trusted Locations are profile-specific, so repeat this for each AutoCAD
+   profile/version where the routines are used. Restart AutoCAD after changing
+   the setting.
 
 The repository is installed to
 `<user Support folder>\Edge-Construction-Specialties-AutoLISP`. Each drawing

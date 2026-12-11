@@ -241,14 +241,14 @@
         (progn
           (princ
             (strcat "\nAdded " (itoa added)
-                    " repository folder(s) to AutoCAD Trusted Locations.")
+                    " repository folder(s) to TRUSTEDPATHS. If AutoCAD still prompts, add the repository root as a Trusted Location in OPTIONS and include subfolders.")
           )
           T
         )
       )
     )
     (progn
-      (princ "\nAll repository folders are already trusted.")
+      (princ "\nAll repository folders are already listed in TRUSTEDPATHS.")
       T
     )
   )
