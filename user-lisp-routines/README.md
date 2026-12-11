@@ -9,5 +9,7 @@ loads it after repository routines and `ECSETVARS`. Loading the file executes
 its top-level AutoLISP code. Other `.lsp` files in this directory and its
 subdirectories are preserved but are not automatically loaded.
 
-If secure load is enabled, add the installed repository folder as an AutoCAD
-Trusted Location with subfolders included. See the [startup updater guide](../auto-run/README.md).
+Before loading routines, the startup updater adds the repository root and its
+subdirectories to AutoCAD's `TRUSTEDPATHS`. If AutoCAD warns about the
+Support-folder bootstrap itself, add the Support folder as a Trusted Location.
+See the [startup updater guide](../auto-run/README.md).

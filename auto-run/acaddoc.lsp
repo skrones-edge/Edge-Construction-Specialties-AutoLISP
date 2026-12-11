@@ -16,6 +16,97 @@
   )
 )
 
+(defun ecs:repository-directories (directory / directories subdirectories name path)
+  (setq directories (list directory)
+        subdirectories (vl-directory-files directory nil -1))
+  (foreach name subdirectories
+    (if (and (/= name ".")
+             (/= name ".."))
+      (progn
+        (setq path (strcat directory "\\" name))
+        (if (vl-file-directory-p path)
+          (setq directories
+            (append directories (ecs:repository-directories path))
+          )
+        )
+      )
+    )
+  )
+  directories
+)
+
+(defun ecs:path-in-list-p (path path-list / position candidate found)
+  (setq path (strcase (vl-string-right-trim "\\/" path))
+        path-list (if path-list path-list ""))
+  (while (and (/= path-list "") (not found))
+    (setq position (vl-string-search ";" path-list))
+    (if position
+      (setq candidate (substr path-list 1 position)
+            path-list (substr path-list (+ position 2)))
+      (setq candidate path-list
+            path-list "")
+    )
+    (setq candidate (strcase (vl-string-right-trim "\\/" candidate)))
+    (if (= path candidate)
+      (setq found T)
+    )
+  )
+  found
+)
+
+(defun ecs:trust-repository (directory / paths new-paths folders folder added result)
+  (setq paths (getvar "TRUSTEDPATHS")
+        new-paths (if paths paths "")
+        folders (ecs:repository-directories directory)
+        added 0)
+  (foreach folder folders
+    (if (not (ecs:path-in-list-p folder new-paths))
+      (progn
+        (setq new-paths
+          (strcat
+            (if (= (vl-string-right-trim ";" new-paths) "")
+              ""
+              (strcat (vl-string-right-trim ";" new-paths) ";")
+            )
+            folder
+          )
+          added (1+ added)
+        )
+      )
+    )
+  )
+  (if (> added 0)
+    (progn
+      (setq result
+        (vl-catch-all-apply
+          'setvar
+          (list "TRUSTEDPATHS" new-paths)
+        )
+      )
+      (if (vl-catch-all-error-p result)
+        (progn
+          (princ
+            (strcat "\nUnable to add repository folders to TRUSTEDPATHS: "
+                    (vl-catch-all-error-message result))
+          )
+          nil
+        )
+        (progn
+          (princ
+            (strcat "\nAdded " (itoa added)
+                    " repository folder(s) to TRUSTEDPATHS.")
+          )
+          T
+        )
+      )
+    )
+    (progn
+      (princ "\nAll repository folders are already in TRUSTEDPATHS.")
+      T
+    )
+  )
+)
+
 (defun ecs:write-update-script (script-path error-path status-path target / stream)
   (setq stream (open script-path "w"))
   (if stream
@@ -272,16 +363,24 @@
         user-acaddoc (strcat user-directory "\\acaddoc.lsp")
         *ecs-load-count* 0
         *ecs-load-failed* 0)
-  (ecs:load-lisp-tree directory user-directory)
-  (setq result (vl-catch-all-apply 'c:ECSETVARS nil))
-  (if (vl-catch-all-error-p result)
+  (if (ecs:trust-repository directory)
+    (progn
+      (ecs:load-lisp-tree directory user-directory)
+      (setq result (vl-catch-all-apply 'c:ECSETVARS nil))
+      (if (vl-catch-all-error-p result)
+        (progn
+          (setq *ecs-load-failed* (1+ *ecs-load-failed*))
+          (princ (strcat "\nUnable to run ECSETVARS: " (vl-catch-all-error-message result)))
+        )
+      )
+      (if (vl-file-systime user-acaddoc)
+        (ecs:load-lisp-file user-acaddoc)
+      )
+    )
     (progn
       (setq *ecs-load-failed* (1+ *ecs-load-failed*))
-      (princ (strcat "\nUnable to run ECSETVARS: " (vl-catch-all-error-message result)))
+      (princ "\nStartup LISP files were not loaded because TRUSTEDPATHS could not be updated.")
     )
-  )
-  (if (vl-file-systime user-acaddoc)
-    (ecs:load-lisp-file user-acaddoc)
   )
   (princ
     (strcat "\nLoaded " (itoa *ecs-load-count*)

@@ -21,6 +21,13 @@ If `<repository>\user-lisp-routines\acaddoc.lsp` exists, that file is loaded
 last, which executes its top-level AutoLISP code. Other user-provided `.lsp`
 files in `user-lisp-routines` are preserved but are not automatically loaded.
 
+Before loading, the routine adds the repository root and all of its
+subdirectories to AutoCAD's `TRUSTEDPATHS`, preserving existing entries. If
+AutoCAD rejects the change, it reports the error and skips loading repository
+files. The Support folder containing the bootstrap may still need to be
+trusted manually, because AutoCAD must load that file before it can update
+`TRUSTEDPATHS`.
+
 ## Install
 
 1. Copy this folder's `acaddoc.lsp` into a user-writable AutoCAD Support folder
@@ -29,10 +36,10 @@ files in `user-lisp-routines` are preserved but are not automatically loaded.
    existing startup file.
 2. Open a drawing with internet access. AutoCAD must be able to run Windows
    PowerShell; the updater uses it to download the GitHub ZIP archive.
-3. If secure load is enabled, add the Support folder containing the bootstrap
-   and `<user Support folder>\Edge-Construction-Specialties-AutoLISP` as
-   Trusted Locations in AutoCAD **OPTIONS**. Include subfolders for the
-   repository location.
+3. If secure load is enabled and AutoCAD warns about the startup bootstrap,
+   add the Support folder containing `acaddoc.lsp` as a Trusted Location in
+   AutoCAD **OPTIONS**. The bootstrap adds the repository directories to
+   `TRUSTEDPATHS` before loading repository files.
 
 Updates and load failures are reported at the AutoCAD command line. If an
 update fails and an installed repository exists, the installed copy is used.
