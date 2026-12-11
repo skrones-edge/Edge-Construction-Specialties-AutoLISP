@@ -51,25 +51,31 @@
   (if (and extension
            (setq field-dictionary (dictsearch extension "ACAD_FIELD")))
     (progn
-      (setq field-dictionary (cdr (assoc -1 field-dictionary))
-            entry (dictnext field-dictionary T))
-      (while entry
-        (setq field
-          (or (cdr (assoc 350 entry))
-              (cdr (assoc 360 entry))))
-        (if field
-          (progn
-            (setq field-data (entget field)
-                  code (cdr (assoc 2 field-data)))
-            (if (= (type code) 'STR)
-              (setq codes (cons code codes)))
-            (foreach pair field-data
-              (if (and (= 3 (car pair))
-                       (= (type (cdr pair)) 'STR))
-                (setq codes (cons (cdr pair) codes))))
+      (setq field-dictionary
+        (or (cdr (assoc 350 field-dictionary))
+            (cdr (assoc 360 field-dictionary))))
+      (if field-dictionary
+        (progn
+          (setq entry (dictnext field-dictionary T))
+          (while entry
+            (setq field
+              (or (cdr (assoc 350 entry))
+                  (cdr (assoc 360 entry))))
+            (if field
+              (progn
+                (setq field-data (entget field)
+                      code (cdr (assoc 2 field-data)))
+                (if (= (type code) 'STR)
+                  (setq codes (cons code codes)))
+                (foreach pair field-data
+                  (if (and (= 3 (car pair))
+                           (= (type (cdr pair)) 'STR))
+                    (setq codes (cons (cdr pair) codes))))
+              )
+            )
+            (setq entry (dictnext field-dictionary))
           )
         )
-        (setq entry (dictnext field-dictionary))
       )
     )
   )
