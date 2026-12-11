@@ -55,14 +55,23 @@
       (write-line "  $source = Join-Path $extract 'Edge-Construction-Specialties-AutoLISP-main'" stream)
       (write-line "  if (-not (Test-Path -LiteralPath $source -PathType Container)) { throw 'The downloaded repository archive has an unexpected layout.' }" stream)
       (write-line "  if (-not (Get-ChildItem -LiteralPath $source -Filter '*.lsp' -Recurse -File)) { throw 'The downloaded repository contains no LISP files.' }" stream)
+      (write-line "  $userFolder = 'user-lisp-routines'" stream)
+      (write-line "  $sourceUserReadme = Join-Path (Join-Path $source $userFolder) 'README.md'" stream)
+      (write-line "  $targetUser = Join-Path $target $userFolder" stream)
+      (write-line "  if (Test-Path -LiteralPath $targetUser -PathType Leaf) { throw 'The installed user-lisp-routines path is not a directory.' }" stream)
+      (write-line "  if (Test-Path -LiteralPath $sourceUserReadme -PathType Leaf) {" stream)
+      (write-line "    if (-not (Test-Path -LiteralPath $targetUser -PathType Container)) { New-Item -ItemType Directory -Path $targetUser -Force | Out-Null }" stream)
+      (write-line "    $targetUserReadme = Join-Path $targetUser 'README.md'" stream)
+      (write-line "    if (-not (Test-Path -LiteralPath $targetUserReadme)) { Copy-Item -LiteralPath $sourceUserReadme -Destination $targetUserReadme }" stream)
+      (write-line "  }" stream)
       (write-line "  $sourceRoot = (Get-Item -LiteralPath $source).FullName" stream)
-      (write-line "  $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse -Force | ForEach-Object {" stream)
+      (write-line "  $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse -Force | Where-Object { -not ($_.FullName.Substring($sourceRoot.Length).StartsWith(('\\' + $userFolder + '\\'), [System.StringComparison]::OrdinalIgnoreCase)) } | ForEach-Object {" stream)
       (write-line "    $_.FullName.Substring($sourceRoot.Length) + '|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash" stream)
       (write-line "  } | Sort-Object)" stream)
       (write-line "  $targetFiles = @()" stream)
       (write-line "  if (Test-Path -LiteralPath $target -PathType Container) {" stream)
       (write-line "    $targetRoot = (Get-Item -LiteralPath $target).FullName" stream)
-      (write-line "    $targetFiles = @(Get-ChildItem -LiteralPath $target -File -Recurse -Force | ForEach-Object {" stream)
+      (write-line "    $targetFiles = @(Get-ChildItem -LiteralPath $target -File -Recurse -Force | Where-Object { -not ($_.FullName.Substring($targetRoot.Length).StartsWith(('\\' + $userFolder + '\\'), [System.StringComparison]::OrdinalIgnoreCase)) } | ForEach-Object {" stream)
       (write-line "      $_.FullName.Substring($targetRoot.Length) + '|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash" stream)
       (write-line "    } | Sort-Object)" stream)
       (write-line "  }" stream)
@@ -72,6 +81,9 @@
       (write-line "  }" stream)
       (write-line "  if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }" stream)
       (write-line "  Copy-Item -LiteralPath $source -Destination $stage -Recurse" stream)
+      (write-line "  $stageUser = Join-Path $stage $userFolder" stream)
+      (write-line "  if (Test-Path -LiteralPath $stageUser) { Remove-Item -LiteralPath $stageUser -Recurse -Force }" stream)
+      (write-line "  if (Test-Path -LiteralPath $targetUser -PathType Container) { Copy-Item -LiteralPath $targetUser -Destination $stageUser -Recurse } else { New-Item -ItemType Directory -Path $stageUser | Out-Null }" stream)
       (write-line "  if (Test-Path -LiteralPath $target) { Move-Item -LiteralPath $target -Destination $backup }" stream)
       (write-line "  try { Move-Item -LiteralPath $stage -Destination $target } catch {" stream)
       (write-line "    if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $target)) { Move-Item -LiteralPath $backup -Destination $target }" stream)
@@ -254,44 +266,54 @@
   )
 )
 
-(defun ecs:load-lisp-tree (directory / files subdirectories file result)
+(defun ecs:load-lisp-file (path / file result)
+  (setq file (vl-filename-nondirectory path)
+        result
+    (vl-catch-all-apply 'load (list path))
+  )
+  (if (vl-catch-all-error-p result)
+    (progn
+      (setq *ecs-load-failed* (1+ *ecs-load-failed*))
+      (princ
+        (strcat "\nFailed to load " file ": "
+                (vl-catch-all-error-message result))
+      )
+    )
+    (setq *ecs-load-count* (1+ *ecs-load-count*))
+  )
+)
+
+(defun ecs:load-lisp-tree (directory excluded-directory / files subdirectories file path)
   (setq files (vl-directory-files directory "*.lsp" 1))
   (foreach file files
     (if (/= (strcase file) "ACADDOC.LSP")
-      (progn
-        (setq result
-          (vl-catch-all-apply 'load (list (strcat directory "\\" file)))
-        )
-        (if (vl-catch-all-error-p result)
-          (progn
-            (setq *ecs-load-failed* (1+ *ecs-load-failed*))
-            (princ
-              (strcat "\nFailed to load " file ": "
-                      (vl-catch-all-error-message result))
-            )
-          )
-          (setq *ecs-load-count* (1+ *ecs-load-count*))
-        )
-      )
+      (ecs:load-lisp-file (strcat directory "\\" file))
     )
   )
   (setq subdirectories (vl-directory-files directory nil -1))
   (foreach file subdirectories
+    (setq path (strcat directory "\\" file))
     (if (and (/= file ".")
              (/= file "..")
-             (vl-file-directory-p (strcat directory "\\" file)))
-      (ecs:load-lisp-tree (strcat directory "\\" file))
+             (vl-file-directory-p path)
+             (or (not excluded-directory)
+                 (/= (strcase path) (strcase excluded-directory))))
+      (ecs:load-lisp-tree path excluded-directory)
     )
   )
 )
 
-(defun ecs:update-and-load (/ support-path repository-path update-status result)
+(defun ecs:update-and-load (/ support-path repository-path user-routines-path user-acaddoc-path update-status result)
   (setq support-path (ecs:user-support-path))
   (if (not support-path)
     (princ "\nCould not find an existing user Support folder in AutoCAD's ACAD support paths.")
     (progn
       (setq repository-path
         (strcat support-path "\\Edge-Construction-Specialties-AutoLISP")
+            user-routines-path
+        (strcat repository-path "\\user-lisp-routines")
+            user-acaddoc-path
+        (strcat user-routines-path "\\acaddoc.lsp")
       )
       (princ "\nChecking for repository updates...")
       (setq update-status (ecs:update-repository repository-path))
@@ -315,7 +337,7 @@
             (progn
               (setq *ecs-load-count* 0
                     *ecs-load-failed* 0)
-              (ecs:load-lisp-tree repository-path)
+              (ecs:load-lisp-tree repository-path user-routines-path)
               (setq result
                 (vl-catch-all-apply 'c:ECSETVARS nil)
               )
@@ -323,6 +345,14 @@
                 (princ
                   (strcat "\nUnable to run ECSETVARS: "
                           (vl-catch-all-error-message result))
+                )
+              )
+              (if (vl-file-directory-p user-routines-path)
+                (progn
+                  (if (vl-file-systime user-acaddoc-path)
+                    (ecs:load-lisp-file user-acaddoc-path)
+                  )
+                  (ecs:load-lisp-tree user-routines-path nil)
                 )
               )
               (princ

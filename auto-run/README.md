@@ -3,15 +3,21 @@
 `acaddoc.lsp` downloads the latest `main` branch archive of this repository
 when a drawing opens, compares it with the installed copy, and replaces that
 copy only when files have changed. It then loads every `.lsp` file in the
-copy. The startup file itself is excluded from recursive loading. The command
-line reports when no updates are found or the destination when updates are
-installed. Before loading, it adds the repository root and its subfolders to
-AutoCAD's `TRUSTEDPATHS` setting, preserving existing entries. This runtime
-update may not prevent AutoCAD's secure-load prompt for the downloaded files;
-configure the installed repository root as a Trusted Location in AutoCAD
-OPTIONS, with subfolders included. It does not trust folders outside this
-repository. After loading the Lisp files, it runs `ECSETVARS` to set the
-configured drawing system variables.
+managed copy. Files in `user-lisp-routines` are not included in update checks
+or replaced by updates; they are loaded after the managed routines and
+`ECSETVARS`, so user definitions can override them. The startup file itself is
+excluded from recursive loading. The command line reports when no updates are
+found or the destination when updates are installed. Before loading, it adds
+the repository root and its subfolders to AutoCAD's `TRUSTEDPATHS` setting,
+preserving existing entries. This runtime update may not prevent AutoCAD's
+secure-load prompt for the downloaded files; configure the installed
+repository root as a Trusted Location in AutoCAD OPTIONS, with subfolders
+included. It does not trust folders outside this repository.
+
+Place custom `.lsp` files in
+`<user Support folder>\Edge-Construction-Specialties-AutoLISP\user-lisp-routines`.
+The updater preserves this folder's installed contents across repository
+updates.
 
 ## Install
 
