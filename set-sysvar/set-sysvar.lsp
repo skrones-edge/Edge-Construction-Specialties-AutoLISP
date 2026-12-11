@@ -1,3 +1,6 @@
+;; ECSETVARS
+;; Sets the routine's configured drawing system variables and reports changes.
+
 (defun c:ECSETVARS (/ settings changed setting name value)
   (setq settings
     '(("DIMASSOC" . 2)
