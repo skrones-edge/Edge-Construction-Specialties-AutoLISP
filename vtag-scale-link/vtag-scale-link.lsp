@@ -1,25 +1,43 @@
 (vl-load-com)
 
-(defun vsl:scale-attribute (ename / obj attrs attr found)
-	(setq obj (vlax-ename->vla-object ename))
-	(if (= :vlax-true (vla-get-HasAttributes obj))
-		(progn
-			(setq attrs (vlax-safearray->list
-							(vlax-variant-value (vla-GetAttributes obj))))
-			(foreach attr attrs
-				(if (= (strcase (vla-get-TagString attr)) "SCALE")
-					(setq found attr))))
-	found))
+(defun vsl:scale-attribute (ename / attr-ename attr-data tag found)
+	(setq attr-ename (entnext ename))
+	(while (and attr-ename
+				(not found)
+				(setq attr-data (entget attr-ename))
+				(= "ATTRIB" (cdr (assoc 0 attr-data))))
+		(setq tag (cdr (assoc 2 attr-data)))
+		(if (and tag (= "SCALE" (strcase tag)))
+			(setq found (vlax-ename->vla-object attr-ename))
+			(setq attr-ename (entnext attr-ename))))
+	found)
 
-(defun vsl:select-tag (/ selection ename attr result)
+(defun vsl:select-tag (/ selection ename ed candidate candidates attr result)
 	(while (and (null result)
-				(setq selection (entsel "\nSelect view tag block: ")))
-		(setq ename (car selection))
-		(if (and (= "INSERT" (cdr (assoc 0 (entget ename))))
-				 (setq attr (vsl:scale-attribute ename)))
-			(setq result attr)
-			(princ "\nSelect a block reference with a SCALE attribute.")))
-	result)
+				(setq selection
+					(nentsel "\nSelect view tag block or one of its contents: ")))
+		(setq ename (car selection)
+			  ed (entget ename)
+			  candidates '())
+		(cond
+			((= "INSERT" (cdr (assoc 0 ed)))
+				(setq candidates (cons ename candidates)))
+			((= "ATTRIB" (cdr (assoc 0 ed)))
+				(setq candidate (cdr (assoc 330 ed)))
+				(if (and candidate
+						 (= "INSERT" (cdr (assoc 0 (entget candidate)))))
+					(setq candidates (cons candidate candidates)))))
+		(foreach candidate (cadddr selection)
+			(if (= "INSERT" (cdr (assoc 0 (entget candidate))))
+				(setq candidates (append candidates (list candidate)))))
+		(while (and candidates (null result))
+			(setq candidate (car candidates)
+				  candidates (cdr candidates))
+			(if (setq attr (vsl:scale-attribute candidate))
+				(setq result attr)))
+		(if (null result)
+			(princ "\nNo attribute tagged SCALE was found on the selected block or its nested blocks."))
+	result))
 
 (defun vsl:select-viewport (/ selection ename ed result)
 	(while (and (null result)
@@ -40,17 +58,15 @@
 			(setq viewport (vsl:select-viewport))
 			(if viewport
 				(progn
-					(if (not (vlax-property-available-p viewport 'CustomScale))
-						(error "The selected viewport does not expose CustomScale."))
 					(setq doc (vla-get-ActiveDocument (vlax-get-acad-object))
 						  utility (vla-get-Utility doc)
 						  object-id (vla-GetObjectIdString utility viewport :vlax-false)
 						  field-code
 							(strcat "%<\\AcObjProp Object(%<\\_ObjId "
-									object-id ">%).CustomScale>%"))
+									object-id ">%).StandardScale2 \\f \"%en0\">%"))
 					(vla-put-TextString tag-attribute field-code)
 					(vla-Update tag-attribute)
-					(princ "\nSCALE attribute linked to the selected viewport's CustomScale.")))))
+					(princ "\nSCALE attribute linked to the selected viewport's formatted StandardScale.")))))
 	(princ))
 
 (defun c:VTL (/ result)
