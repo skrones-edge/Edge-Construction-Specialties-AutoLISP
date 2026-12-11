@@ -9,7 +9,7 @@
 			(foreach attr attrs
 				(if (= (strcase (vla-get-TagString attr)) "SCALE")
 					(setq found attr))))
-	found)
+	found))
 
 (defun vsl:select-tag (/ selection ename attr result)
 	(while (and (null result)
@@ -50,7 +50,7 @@
 									object-id ">%).CustomScale>%"))
 					(vla-put-TextString tag-attribute field-code)
 					(vla-Update tag-attribute)
-					(princ "\nSCALE attribute linked to the selected viewport's CustomScale."))))))
+					(princ "\nSCALE attribute linked to the selected viewport's CustomScale.")))))
 	(princ))
 
 (defun c:VTL (/ result)
