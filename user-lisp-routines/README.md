@@ -1,19 +1,13 @@
 # User LISP routines
 
-Place your personal AutoLISP `.lsp` files in this folder. The auto-run
-startup routine loads them after the repository's managed routines and
-`ECSETVARS`, so your definitions can override existing commands or functions.
+This directory is reserved for personal files in the installed repository.
+The updater excludes it from update comparisons and file synchronization, so
+files placed here are preserved unchanged across repository updates.
 
-If you place an `acaddoc.lsp` directly in this folder, it is loaded first
-among your custom routines. Other `.lsp` files that are not named
-`acaddoc.lsp` in this folder and its subfolders are loaded afterward.
-`acaddoc.lsp` files in the managed repository and in user subfolders are not
-loaded automatically.
-
-This folder is excluded from update checks and preserved when the managed
-repository is updated. The updater does not manage or replace files you put
-here. It copies this README into the installed folder only if it is missing.
-Keep your own backups and remove routines you no longer want loaded.
+If you place an `acaddoc.lsp` directly in this directory, the startup routine
+loads it after repository routines and `ECSETVARS`. Loading the file executes
+its top-level AutoLISP code. Other `.lsp` files in this directory and its
+subdirectories are preserved but are not automatically loaded.
 
 If secure load is enabled, add the installed repository folder as an AutoCAD
-Trusted Location with subfolders included. See [the auto-run setup guide](../auto-run/README.md).
+Trusted Location with subfolders included. See the [startup updater guide](../auto-run/README.md).
